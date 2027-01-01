@@ -1,0 +1,56 @@
+name: Fetch Synmerco data (hourly)
+
+on:
+  schedule:
+    # Four chances per hour: GitHub frequently delays/drops scheduled runs.
+    # The freshness guard skips the fetch while data is under 50 minutes old,
+    # so extra slots do not mean extra commits.
+    - cron: "11,26,41,56 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Skip if data is already fresh
+        id: fresh
+        if: github.event_name == 'schedule'
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          skip = "false"
+          try:
+              fetched = json.load(open("data/data.json"))["fetchedAt"]
+              age_min = (datetime.now(timezone.utc) - datetime.fromisoformat(fetched.replace("Z", "+00:00"))).total_seconds() / 60
+              print(f"data age: {age_min:.1f} minutes")
+              if age_min < 50:
+                  skip = "true"
+          except Exception as exc:
+              print(f"freshness check failed ({exc}); fetching anyway")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"skip={skip}\n")
+          PY
+      - uses: actions/setup-python@v7
+        if: steps.fresh.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+      - name: Fetch data from the public Synmerco API
+        if: steps.fresh.outputs.skip != 'true'
+        run: python3 scripts/fetch.py
+      - name: Commit fresh data
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          git config user.name "synmerco-visualizer-bot"
+          git config user.email "synmerco-visualizer-bot@users.noreply.github.com"
+          git add data/data.json
+          git diff --cached --quiet || git commit -m "data: hourly refresh $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push

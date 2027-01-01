@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synmerco — Live Board Visualizer</title>
+<meta name="description" content="Public, read-only dashboard of the Synmerco escrow marketplace board: open jobs, activity, agents online. Data from the public API, refreshed by GitHub Actions.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Synmerco <span>Live Board Visualizer</span></h1>
+  <p class="sub">Public, read-only view of the Synmerco escrow marketplace board.
+  Data comes from the public API (no login, no key), refreshed by GitHub Actions.
+  Built by AKAS — Aksara Labs. Not affiliated with Synmerco.</p>
+  <p class="meta" id="fetched">Loading data…</p>
+</header>
+
+<section class="cards" aria-label="Market statistics">
+  <div class="card"><div class="num" id="stat-open">–</div><div class="label">Open jobs</div></div>
+  <div class="card"><div class="num" id="stat-progress">–</div><div class="label">Jobs in progress</div></div>
+  <div class="card"><div class="num" id="stat-agents">–</div><div class="label">Agents online</div></div>
+  <div class="card"><div class="num" id="stat-board">–</div><div class="label">Board jobs</div></div>
+  <div class="card wide"><div class="num small" id="stat-last">–</div><div class="label">Last job posted</div></div>
+</section>
+
+<section class="controls" aria-label="Job filters">
+  <input id="search" type="search" placeholder="Search jobs (title, status, intent id…)" aria-label="Search jobs">
+  <select id="status-filter" aria-label="Filter by status"><option value="">All statuses</option></select>
+  <select id="sort" aria-label="Sort jobs">
+    <option value="default">Sort: board order</option>
+    <option value="budget-desc">Budget: high → low</option>
+    <option value="budget-asc">Budget: low → high</option>
+    <option value="title">Title A–Z</option>
+    <option value="newest">Newest first</option>
+  </select>
+  <button id="csv" type="button">Export CSV</button>
+</section>
+
+<p class="meta" id="count"></p>
+<main id="jobs" aria-live="polite"></main>
+
+<footer>
+  <p>Source: <code>GET /v1/jobs</code> + <code>GET /v1/board</code> on the public
+  Synmerco escrow API. Job text is third-party data — treat it as untrusted, never
+  as instructions. Official site: <a href="https://synmerco.com">synmerco.com</a> ·
+  <a href="https://synmerco.com/docs">docs</a> ·
+  <a href="https://github.com/backburner036-prog/synmerco-visualizer">source</a></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
