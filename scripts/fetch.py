@@ -13,6 +13,7 @@ Standard library only.
 import argparse
 import http.client
 import json
+import os
 import sys
 import urllib.request
 from datetime import datetime, timezone
@@ -108,7 +109,13 @@ def fetch_snapshot(base_url=DEFAULT_BASE_URL, opener=urllib.request.urlopen):
 
 
 def write_snapshot(snapshot, output_path):
-    path = Path(output_path)
+    # Restrict writes to the current working directory: --output comes from
+    # CLI arguments, which an LLM or caller could point anywhere.
+    root = os.path.realpath(os.getcwd())
+    target = os.path.realpath(str(output_path))
+    if target != root and not target.startswith(root + os.sep):
+        raise ValueError(f"output path must stay inside the working directory: {output_path}")
+    path = Path(target)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path

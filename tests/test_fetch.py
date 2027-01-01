@@ -1,6 +1,7 @@
 import http.client
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -169,10 +170,15 @@ class MainTests(unittest.TestCase):
         opener = opener_for({"/v1/jobs": json.dumps(JOBS), "/v1/board": json.dumps(BOARD)})
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "nested" / "data.json"
-            with mock.patch("sys.stdout", new=io.StringIO()) as stdout:
-                code = fetch.main(
-                    ["--base-url", "https://x.test", "--output", str(out)], opener=opener
-                )
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with mock.patch("sys.stdout", new=io.StringIO()) as stdout:
+                    code = fetch.main(
+                        ["--base-url", "https://x.test", "--output", str(out)], opener=opener
+                    )
+            finally:
+                os.chdir(cwd)
             self.assertEqual(code, 0)
             data = json.loads(out.read_text())
             self.assertEqual(data["stats"]["openJobs"], 1)
@@ -188,9 +194,21 @@ class MainTests(unittest.TestCase):
     def test_write_snapshot_creates_parent_dirs(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "a" / "b" / "data.json"
-            path = fetch.write_snapshot({"jobs": []}, out)
-            self.assertEqual(path, out)
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                path = fetch.write_snapshot({"jobs": []}, out)
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(path, out.resolve())
             self.assertEqual(json.loads(out.read_text()), {"jobs": []})
+
+    def test_write_snapshot_rejects_path_outside_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp) / "evil.json"
+            with self.assertRaises(ValueError):
+                fetch.write_snapshot({"jobs": []}, outside)
+            self.assertFalse(outside.exists())
 
 
 if __name__ == "__main__":
